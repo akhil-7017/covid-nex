@@ -1,0 +1,6 @@
+{
+  "name": "COVID-19 Safety & Awareness Website",
+  "description": "A comprehensive full-stack platform to learn about COVID-19, take a self-assessment quiz, view global health metrics, and chat with an AI COVID guidance assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

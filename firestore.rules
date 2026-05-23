@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Deny everything by default)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common Security Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == "akhil.01.11.2005@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // User entity structure validation
+    function isValidUser(user) {
+      return user.userId is string && user.userId.size() <= 128 &&
+             user.email is string && user.email.size() <= 128 &&
+             user.name is string && user.name.size() <= 128 &&
+             user.role is string && (user.role == 'user' || user.role == 'admin') &&
+             user.createdAt is timestamp &&
+             user.updatedAt is timestamp;
+    }
+
+    // Admin entity structure validation
+    function isValidAdmin(admin) {
+      return admin.email is string && admin.email.size() <= 128 &&
+             admin.createdAt is timestamp;
+    }
+
+    // Collection: Users
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      // Enforce payload and ID checks on create
+      allow create: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId &&
+                    isValidUser(incoming()) &&
+                    incoming().keys().hasAll(['userId', 'email', 'name', 'role', 'createdAt', 'updatedAt']) &&
+                    incoming().keys().size() == 6 &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time &&
+                    (incoming().role == 'user' || isAdmin());
+
+      // Enforce action split on update
+      allow update: if isVerifiedUser() && isValidId(userId) && isValidUser(incoming()) && (
+        // Admin Master Bypass
+        isAdmin() ||
+        
+        // Standard User Action: Update Profile Details
+        (
+          request.auth.uid == userId &&
+          incoming().userId == existing().userId &&
+          incoming().email == existing().email &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().role == existing().role &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+        )
+      );
+
+      // Only admins can delete profiles
+      allow delete: if isAdmin();
+    }
+
+    // Collection: Admins
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list, write: if isAdmin() && isValidId(adminId) && (
+        request.method != 'create' || (
+          isValidAdmin(incoming()) &&
+          incoming().keys().hasAll(['email', 'createdAt']) &&
+          incoming().keys().size() == 2 &&
+          incoming().createdAt == request.time
+        )
+      );
+    }
+
+  }
+}

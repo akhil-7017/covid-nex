@@ -1,0 +1,65 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account registration details and access levels",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Unique identifier matching the Firebase Authentication UID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Registered email address"
+        },
+        "name": {
+          "type": "string",
+          "description": "User's display name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Access role within the application"
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Information on when the profile was generated"
+        },
+        "updatedAt": {
+          "type": "object",
+          "description": "Information on when the profile was last modified"
+        }
+      },
+      "required": ["userId", "email", "name", "role", "createdAt", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin Registry",
+      "description": "A lookup document marking a UID as an administrator",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The admin's email address"
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Primary user profiles registered"
+    },
+    "admins/{adminId}": {
+      "schema": "Admin",
+      "description": "Privileged administration lookup documents"
+    }
+  }
+}
